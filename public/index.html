@@ -31,6 +31,10 @@
   .tag { padding:2px 8px; border-radius:99px; font-size:12px; font-weight:600; color:#111 }
   .HIGH { background:var(--high) } .ELEVATED { background:var(--elev) } .NORMAL { background:var(--norm) }
   #msg { color:var(--mut); font-size:13px }
+  .tools { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:10px }
+  input[type=search] { background:var(--bg); color:var(--fg); border:1px solid var(--line); padding:8px 12px; border-radius:8px; font:inherit; min-width:260px }
+  .pager { display:flex; gap:6px; align-items:center; color:var(--mut); font-size:13px }
+  .pager button { padding:5px 11px } .empty { text-align:center; color:var(--mut); padding:24px !important }
 </style>
 </head>
 <body>
@@ -57,8 +61,14 @@
       <span><i class="dot" style="background:var(--norm)"></i>NORMAL</span></div></div>
     <div class="card"><b>Magnitude distribution</b><div class="bars" id="bars"></div></div>
   </div>
-  <div class="card tw"><table><thead><tr><th>Time (UTC)</th><th>Alert</th><th>Mag</th><th>Depth km</th><th>Region</th>
+  <div class="card"><div class="tools">
+    <input type="search" id="search" placeholder="Search region, weather, alert, magnitude…" aria-label="Search events">
+    <div class="pager"><span id="count"></span>
+      <select id="pagesize" aria-label="Rows per page"><option>10</option><option selected>25</option><option>50</option><option>100</option></select></div></div>
+  <div class="tw"><table><thead><tr><th>Time (UTC)</th><th>Alert</th><th>Mag</th><th>Depth km</th><th>Region</th>
     <th>Weather</th><th>Temp °C</th><th>Gusts km/h</th><th>Rain mm</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="pager" style="justify-content:flex-end;margin-top:10px">
+    <button id="prev">‹ Prev</button><span id="pageinfo"></span><button id="next">Next ›</button></div></div>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -67,14 +77,20 @@ const $ = id => document.getElementById(id);
 const map = L.map('map', { worldCopyJump:true }).setView([20, 10], 2);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'© OpenStreetMap contributors', maxZoom:18 }).addTo(map);
 const layer = L.layerGroup().addTo(map);
-let all = [];
+let all = [], page = 1;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = (v, d=1) => v == null ? '–' : Number(v).toFixed(d);
 
-function render() {
-  const f = $('filter').value;
-  const ev = f ? all.filter(e => e.compound_alert === f) : all;
+function matches(e, q) {
+  return !q || [e.region, e.weather, e.compound_alert, e.mag_class, e.time, e.magnitude, e.event_id]
+    .some(v => String(v ?? '').toLowerCase().includes(q));
+}
+
+function render(resetPage = true) {
+  if (resetPage) page = 1;
+  const f = $('filter').value, q = $('search').value.trim().toLowerCase();
+  const ev = all.filter(e => (!f || e.compound_alert === f) && matches(e, q));
   $('k-count').textContent = ev.length;
   $('k-max').textContent = ev.length ? Math.max(...ev.map(e => e.magnitude)).toFixed(1) : '–';
   $('k-high').textContent = ev.filter(e => e.compound_alert === 'HIGH').length;
@@ -93,7 +109,14 @@ function render() {
   $('bars').innerHTML = Object.keys(buckets).sort((a, b) => a - b).map(k =>
     `<div><span class="l">M ${k}–${+k + 1}</span><i style="width:${buckets[k] / max * 100}%"></i><span class="n">${buckets[k]}</span></div>`).join('');
 
-  $('rows').innerHTML = ev.slice(0, 200).map(e => `<tr><td>${esc(e.time.replace('T', ' ').replace('Z', ''))}</td>
+  const size = +$('pagesize').value, pages = Math.max(1, Math.ceil(ev.length / size));
+  page = Math.min(page, pages);
+  const start = (page - 1) * size;
+  $('count').textContent = ev.length ? `${start + 1}–${Math.min(start + size, ev.length)} of ${ev.length}` : '0 results';
+  $('pageinfo').textContent = `Page ${page} / ${pages}`;
+  $('prev').disabled = page <= 1; $('next').disabled = page >= pages;
+  if (!ev.length) { $('rows').innerHTML = '<tr><td colspan="9" class="empty">No earthquakes match your search.</td></tr>'; return; }
+  $('rows').innerHTML = ev.slice(start, start + size).map(e => `<tr><td>${esc(e.time.replace('T', ' ').replace('Z', ''))}</td>
     <td><span class="tag ${e.compound_alert}">${e.compound_alert}</span></td><td>${fmt(e.magnitude)}</td><td>${fmt(e.depth_km, 0)}</td>
     <td>${esc(e.region)}</td><td>${esc(e.weather)}</td><td>${fmt(e.temperature_c)}</td><td>${fmt(e.wind_gusts_kmh, 0)}</td><td>${fmt(e.precipitation_mm)}</td></tr>`).join('');
 }
@@ -105,7 +128,11 @@ async function load() {
   render();
 }
 
-$('filter').onchange = render;
+$('filter').onchange = () => render();
+let timer; $('search').oninput = () => { clearTimeout(timer); timer = setTimeout(() => render(), 150); };
+$('pagesize').onchange = () => render();
+$('prev').onclick = () => { page--; render(false); };
+$('next').onclick = () => { page++; render(false); };
 $('refresh').onclick = async () => {
   const b = $('refresh'); b.disabled = true; $('msg').textContent = 'Fetching live data…';
   try {
