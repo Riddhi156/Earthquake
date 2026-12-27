@@ -113,3 +113,4 @@ node_modules/
 data/
 landing_zone/_checkpoints/
 *.tmp
+.vercel/

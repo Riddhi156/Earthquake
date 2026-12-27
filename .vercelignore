@@ -1,0 +1,10 @@
+legacy/
+data/
+docs/
+backend/
+frontend/
+.claude/
+src/databricks/
+src/app.py
+**/__pycache__/
+*.pkl
