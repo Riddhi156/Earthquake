@@ -1,0 +1,6 @@
+requests>=2.32
+pandas>=2.2
+plotly>=5.24
+streamlit>=1.40
+# Databricks notebooks run on the cluster runtime (PySpark + Delta Lake are preinstalled there).
+# For local experiments only:  pip install pyspark delta-spark

@@ -108,3 +108,8 @@ Thumbs.db
 
 # Node
 node_modules/
+
+# Pipeline artefacts
+data/
+landing_zone/_checkpoints/
+*.tmp
