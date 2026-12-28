@@ -1,0 +1,7 @@
+# Optional: local Streamlit dashboard (src/app.py). Not used on Vercel (too large / needs a long-running server).
+-r requirements.txt
+pandas>=2.2
+plotly>=5.24
+streamlit>=1.40
+# Databricks notebooks run on the cluster (PySpark + Delta preinstalled). Local experiments only:
+#   pip install pyspark delta-spark
